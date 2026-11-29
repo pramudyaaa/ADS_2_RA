@@ -1,0 +1,358 @@
+---
+title: "TUBES ADS"
+author: "KELOMPOK 2"
+date: "2026-11-26"
+output: html_document
+---
+
+ANALISIS WILCOXON
+
+```{r}
+#tahap persiapan dan import data
+#membaca dataset survei sebelum test dan sesudah test
+data_sebelum <- read.csv("Dataset Tugas Besar ADS - Survei Kepuasan Sebelum Test.csv")
+data_sesudah <- read.csv("Dataset Tugas Besar ADS - Survei Kepuasan Setelah Test.csv")
+
+#tahap 1. membentuk data berpasangan
+#liat jumlah baris dan kolom kedua dataset
+dim(data_sebelum)
+dim(data_sesudah)
+
+#ambil skor pertanyaan 1 sampai 10 setiap responden
+#[baris, kolom] , jadi [, 2:11] --> ambil seluruh baris, kolom 2-11
+sebelum <- rowSums(data_sebelum[, 2:11])
+sesudah <- rowSums(data_sesudah[, 2:11])
+
+#membuat dataframe untuk analisis Wilcoxon
+#sebenernya ini buat tabel (dataframe) baru
+data_wilcox <- data.frame(
+  ID      = 1:52, #kolom 1, buat id urut dari 1-52
+  sebelum = sebelum, #kolom 2, namanya "sebelum", data diambil dari "sebelum" di tahap sebelum ini
+  sesudah = sesudah #kolom 3
+)
+data_wilcox
+
+
+#tahap 2. hitung selisih setiap pasangan
+#menghitung selisih skor sesudah dan sebelum, ambil dari df baru
+data_wilcox$diff <- data_wilcox$sesudah - data_wilcox$sebelum
+data_wilcox
+
+
+#tahap 3. menghilangkan selisih nol dan menghitung nilai absolut
+#jika ada diff = 0, pasangan dihilangkan
+valid <- data_wilcox[data_wilcox$diff != 0, ]   
+#buat df baru, namanya valid, diambil dari df nya data_wilcox, terus isi barisnya tuh yg diff !=0, dan tampilkan semua kolom
+valid$abs_diff <- abs(valid$diff)  #bikin kolom baru abs_diff, utk nilai absolut
+valid
+
+#menghitung jumlah pasangan yang dipakai
+n_valid <- nrow(valid)
+n_valid
+
+
+# tahap 4. memberikan ranking pada nilai absolut selisih
+# memberikan ranking berdasarkan nilai absolut selisih
+valid$rank <- rank(valid$abs_diff)
+#di df si valid, tambahin lagi kolom rank
+valid
+
+
+#tahap 5. memberikan tanda positif dan negatif
+#memberikan tanda berdasarkan arah selisih
+valid$sign <- ifelse(valid$diff > 0, "+", "-")
+#buat kolom baru di df valid untuk sign, dimana jika syarat memenuhi keluar +, jika tidak muncul -
+valid
+
+
+#tahap 6. menghitung jumlah ranking positif dan negatif
+#jumlah ranking positif
+W_plus <- sum(valid$rank[valid$sign == "+"]) 
+#simpen ke variabel w_plus utk cari jumlah rank positif dari df valid, ambil kolom rank dan untuk kolom yang tandanya +
+#artinya, Ambil angka di kolom ronk dan khusus untuk baris yang kolom sign nya bertanda "+" saja
+
+#jumlah ranking negatif
+W_minus <- sum(valid$rank[valid$sign == "-"])
+W_plus
+W_minus
+
+
+#tahap 7. menghitung statistik uji Wilcoxon
+
+#menentukan statistik uji dari nilai ranking terkecil
+W_manual <- min(W_plus, W_minus)
+W_manual
+#ini manual mksdnya  w hitung
+
+#tahap 8. menghitung pendekatan normal (Z) untuk n besar
+#menghitung nilai Z berdasarkan statistik uji Wilcoxon
+Z_manual <- (W_manual - (n_valid * (n_valid + 1) / 4)) /
+  sqrt(n_valid * (n_valid + 1) * (2 * n_valid + 1) / 24)
+Z_manual
+
+
+#tahap 9. menghitung p-value dari Z (uji dua sisi)
+p_z <- 2 * (1 - pnorm(abs(Z_manual)))
+#rumus: p-value dari z hitung = 2 × P(Z ≥ |z|) = 2×(1-Φ(|z|))
+p_z
+
+
+# tahap 10. melakukan pengujian menggunakan fungsi wilcox.test()
+#sebagai pembanding apakah hitungan manualnya bener tadi dari awal
+wilcox_func <- wilcox.test(
+  sesudah, sebelum,   #sesudah-sebelum
+  paired = TRUE, #data berpasangan
+  alternative = "two.sided", #uji dua sisi
+  exact = TRUE    #nilai eksak tanpa pendekatan nilai z tabel
+)
+wilcox_func
+
+
+# tahap 11. membandingkan hasil perhitungan manual dan fungsi R
+#taraf signifikansi
+alpha <- 0.05
+
+# ambil p-value dari fungsi Wilcoxon
+p_exact <- wilcox_func$p.value
+
+#keputusan dari hitungan manual
+keputusan_Z <- ifelse(
+  #jika p value < alpha, tolak h0, lainnya gagal tolak h0 (notes ini keputusan hasil hitungan manual)
+  p_z < alpha,
+  "Tolak H0",
+  "Gagal menolak H0"
+)
+
+#keputusan berdasarkan fungsi R
+keputusan_func <- ifelse(
+  #jika p value < alpha, tolak h0 (notes ini keputusan si func di r nya)
+  p_exact < alpha,
+  "Tolak H0",
+  "Gagal menolak H0"
+)
+
+#membuat tabel perbandingan hasil
+comparison_table <- data.frame(
+  #c= combine komponen jadi 6 baris
+  Komponen = c(
+    "Statistik W",
+    "Statistik Z (aproksimasi)",
+    "p-value (Z hitung manual)",
+    "p-value (wilcox.test)",
+    "Keputusan (Z hitung manual)",
+    "Keputusan (func wilcox in R)"
+  ),
+  Nilai = c(
+    W_manual,
+    Z_manual,
+    p_z,
+    p_exact,
+    keputusan_Z,
+    keputusan_func
+  )
+  #2 kolom: kolom komponen dan nilai
+)
+comparison_table
+
+#ini dibalikin ke skala likert jadi dibagi 10 agar mudah dibaca dan diinterpretasikan
+sebelum_likert <- sebelum / 10
+sesudah_likert <- sesudah / 10
+diff_likert    <- data_wilcox$diff / 10
+
+deskriptif_poster <- data.frame(
+  Kelompok = c("Sebelum Test", "Setelah Test", "Selisih"),
+  Mean     = round(c(mean(sebelum_likert), mean(sesudah_likert), mean(diff_likert)), 2),
+  Median   = round(c(median(sebelum_likert), median(sesudah_likert), median(diff_likert)), 2),
+  SD       = round(c(sd(sebelum_likert), sd(sesudah_likert), sd(diff_likert)), 2)
+)
+deskriptif_poster
+```
+
+VISUALISASI
+
+```{r}
+
+# visualisasi 1. boxplot skor sebelum dan sesudah test
+
+# membuat data untuk boxplot
+data_boxplot <- data.frame(
+  Sebelum = sebelum_likert,
+  Sesudah = sesudah_likert
+)
+
+# membuat boxplot
+boxplot(
+  data_boxplot,
+  main = "Perbandingan Skor Sebelum dan Sesudah Test",
+  xlab = "Waktu Pengukuran",
+  ylab = "Skor Rata-rata Q1-Q10",
+  ylim = c(1, 5),
+  col = c("#D88FBA", "#8E0F4C"),
+  medcol = "white",
+  medlwd = 3,
+  border = "#2E1A28"
+)
+
+# visualisasi 2. arah perubahan skor mahasiswa
+
+# menghitung selisih skor
+diff_likert <- sesudah_likert - sebelum_likert
+
+# menentukan arah perubahan
+kategori <- ifelse(
+  diff_likert > 0, "Meningkat",
+  ifelse(diff_likert < 0, "Menurun", "Tetap")
+)
+
+# menghitung jumlah setiap kategori
+jumlah_perubahan <- table(kategori)
+
+# menampilkan jumlah setiap kategori
+jumlah_perubahan
+
+# membuat diagram batang
+barplot(
+  jumlah_perubahan,
+  main = "Arah Perubahan Skor Siswa",
+  xlab = "Kategori Perubahan",
+  ylab = "Jumlah Mahasiswa",
+  col = c("#B71960", "#D88FBA", "#F2C6DC"),
+  border = "#2E1A28"
+)
+
+# visualisasi 3. histogram selisih skor
+
+# membuat histogram
+hist(
+  diff_likert,
+  main = "Distribusi Selisih Skor Siswa",
+  xlab = "Selisih Skor (Sesudah - Sebelum)",
+  ylab = "Frekuensi",
+  col = "#D88FBA",
+  border = "white"
+)
+
+# menambahkan garis pada selisih nol
+abline(
+  v = 0,
+  lty = 2,
+  lwd = 2,
+  col = "#8E0F4C"
+)
+
+# visualisasi 4. distribusi skala likert sebelum dan sesudah test
+
+# menggabungkan data sebelum dan sesudah test
+pre <- data_sebelum[, 2:11]
+post <- data_sesudah[, 2:11]
+
+# memberikan nama pertanyaan
+names(pre) <- paste0("Q", 1:10)
+names(post) <- paste0("Q", 1:10)
+
+# menambahkan keterangan waktu pengukuran
+pre$Waktu <- "Pre-test"
+post$Waktu <- "Post-test"
+
+# menggabungkan kedua data
+data_likert <- rbind(pre, post)
+
+# mengubah data menjadi bentuk panjang
+data_panjang <- pivot_longer(
+  data_likert,
+  cols = Q1:Q10,
+  names_to = "Pertanyaan",
+  values_to = "Skor"
+)
+
+# menghitung jumlah jawaban setiap kategori
+data_jumlah <- count(
+  data_panjang,
+  Pertanyaan, Waktu, Skor
+)
+
+# menghitung persentase jawaban
+data_jumlah <- group_by(data_jumlah, Pertanyaan, Waktu)
+data_jumlah <- mutate(
+  data_jumlah,
+  Persentase = n / sum(n) * 100
+)
+data_jumlah <- ungroup(data_jumlah)
+
+# menentukan posisi jawaban pada grafik
+data_jumlah$Posisi <- ifelse(
+  data_jumlah$Skor <= 2,
+  -data_jumlah$Persentase,
+  data_jumlah$Persentase
+)
+
+# mengubah kategori jawaban menjadi label
+data_jumlah$Kategori <- factor(
+  data_jumlah$Skor,
+  levels = 1:5,
+  labels = c(
+    "Sangat Tidak Setuju",
+    "Tidak Setuju",
+    "Netral",
+    "Setuju",
+    "Sangat Setuju"
+  )
+)
+
+# mengatur urutan pertanyaan
+data_jumlah$Pertanyaan <- factor(
+  data_jumlah$Pertanyaan,
+  levels = paste0("Q", 1:10)
+)
+
+# membuat grafik
+ggplot(
+  data_jumlah,
+  aes(x = Posisi, y = Waktu, fill = Kategori)
+) +
+
+  geom_col(width = 0.72, color = "white") +
+
+  geom_vline(xintercept = 0, color = "black") +
+
+  facet_grid(Pertanyaan ~ .) +
+
+  scale_x_continuous(
+    limits = c(-100, 100),
+    breaks = seq(-100, 100, 25),
+    labels = abs
+  ) +
+
+  scale_fill_manual(
+    values = c(
+    "Sangat Tidak Setuju" = "#8E0F4C",  
+    "Tidak Setuju"        = "#D88FBA",  
+    "Netral"              = "#F2F2F2",  
+    "Setuju"              = "#F48FB1",  
+    "Sangat Setuju"       = "#E60073"   
+    )
+  ) +
+
+  labs(
+    title = "Perbandingan Skala Likert Sebelum vs Setelah Test",
+    x = "Persentase Responden",
+    y = NULL,
+    fill = "Kategori"
+  ) +
+
+  theme_minimal() +
+
+  theme(
+    strip.text.y = element_text(
+      angle = 0, face = "bold", size = 10
+    ),
+    axis.text.y = element_text(size = 9),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    panel.spacing = unit(0.25, "lines"),
+    legend.position = "top"
+  )
+
+```
+
+
