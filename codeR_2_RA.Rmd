@@ -107,7 +107,6 @@ wilcox_func <- wilcox.test(
 )
 wilcox_func
 
-
 # tahap 11. membandingkan hasil perhitungan manual dan fungsi R
 #taraf signifikansi
 alpha <- 0.05
@@ -173,7 +172,6 @@ VISUALISASI
 ```{r}
 
 # visualisasi 1. boxplot skor sebelum dan sesudah test
-
 # membuat data untuk boxplot
 data_boxplot <- data.frame(
   Sebelum = sebelum_likert,
@@ -183,9 +181,9 @@ data_boxplot <- data.frame(
 # membuat boxplot
 boxplot(
   data_boxplot,
-  main = "Perbandingan Skor Sebelum dan Sesudah Test",
+  main = "Distribusi Skor Penilaian Diri Sebelum dan Sesudah Pelatihan",
   xlab = "Waktu Pengukuran",
-  ylab = "Skor Rata-rata Q1-Q10",
+  ylab = "Skor Penilaian Diri",
   ylim = c(1, 5),
   col = c("#D88FBA", "#8E0F4C"),
   medcol = "white",
@@ -194,7 +192,6 @@ boxplot(
 )
 
 # visualisasi 2. arah perubahan skor mahasiswa
-
 # menghitung selisih skor
 diff_likert <- sesudah_likert - sebelum_likert
 
@@ -213,21 +210,20 @@ jumlah_perubahan
 # membuat diagram batang
 barplot(
   jumlah_perubahan,
-  main = "Arah Perubahan Skor Siswa",
-  xlab = "Kategori Perubahan",
-  ylab = "Jumlah Mahasiswa",
+  main = "Jumlah Siswa Berdasarkan Perubahan Skor Setelah Pelatihan",
+  xlab = "Kategori Perubahan Skor",
+  ylab = "Jumlah Siswa",
   col = c("#B71960", "#D88FBA", "#F2C6DC"),
   border = "#2E1A28"
 )
 
 # visualisasi 3. histogram selisih skor
-
 # membuat histogram
 hist(
   diff_likert,
-  main = "Distribusi Selisih Skor Siswa",
+  main = "Distribusi Selisih Skor Penilaian Diri",
   xlab = "Selisih Skor (Sesudah - Sebelum)",
-  ylab = "Frekuensi",
+  ylab = "Jumlah Siswa",
   col = "#D88FBA",
   border = "white"
 )
@@ -241,7 +237,6 @@ abline(
 )
 
 # visualisasi 4. distribusi skala likert sebelum dan sesudah test
-
 # menggabungkan data sebelum dan sesudah test
 pre <- data_sebelum[, 2:11]
 post <- data_sesudah[, 2:11]
@@ -327,15 +322,15 @@ ggplot(
     values = c(
     "Sangat Tidak Setuju" = "#8E0F4C",  
     "Tidak Setuju"        = "#D88FBA",  
-    "Netral"              = "#F2F2F2",  
+    "Netral"              = "#7E7A8C",  
     "Setuju"              = "#F48FB1",  
     "Sangat Setuju"       = "#E60073"   
     )
   ) +
 
   labs(
-    title = "Perbandingan Skala Likert Sebelum vs Setelah Test",
-    x = "Persentase Responden",
+    title = "Distribusi Persentase Jawaban Siswa Sebelum dan Sesudah Pelatihan",
+    x = "Persentase Jawaban (%)",
     y = NULL,
     fill = "Kategori"
   ) +
@@ -354,5 +349,3 @@ ggplot(
   )
 
 ```
-
-
