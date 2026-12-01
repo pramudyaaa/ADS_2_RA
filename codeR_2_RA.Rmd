@@ -237,6 +237,7 @@ abline(
 )
 
 # visualisasi 4. distribusi skala likert sebelum dan sesudah test
+
 # menggabungkan data sebelum dan sesudah test
 pre <- data_sebelum[, 2:11]
 post <- data_sesudah[, 2:11]
@@ -274,43 +275,102 @@ data_jumlah <- mutate(
 )
 data_jumlah <- ungroup(data_jumlah)
 
-# menentukan posisi jawaban pada grafik
-data_jumlah$Posisi <- ifelse(
-  data_jumlah$Skor <= 2,
-  -data_jumlah$Persentase,
-  data_jumlah$Persentase
+# membagi kategori netral menjadi dua bagian
+netral_kiri <- data_jumlah %>%
+  filter(Skor == 3) %>%
+  mutate(Skor = 3.1, Persentase = Persentase / 2)
+
+netral_kanan <- data_jumlah %>%
+  filter(Skor == 3) %>%
+  mutate(Skor = 3.2, Persentase = Persentase / 2)
+
+# menggabungkan kembali data
+data_jumlah <- bind_rows(
+  filter(data_jumlah, Skor != 3),
+  netral_kiri,
+  netral_kanan
 )
+
 
 # mengubah kategori jawaban menjadi label
 data_jumlah$Kategori <- factor(
   data_jumlah$Skor,
-  levels = 1:5,
+  levels = c(1, 2, 3.1, 3.2, 4, 5),
   labels = c(
     "Sangat Tidak Setuju",
     "Tidak Setuju",
     "Netral",
+    "Netral ",
     "Setuju",
     "Sangat Setuju"
   )
 )
 
-# mengatur urutan pertanyaan
+# mengatur urutan pertanyaan dan waktu
 data_jumlah$Pertanyaan <- factor(
   data_jumlah$Pertanyaan,
   levels = paste0("Q", 1:10)
 )
 
-# membuat grafik
-ggplot(
-  data_jumlah,
-  aes(x = Posisi, y = Waktu, fill = Kategori)
-) +
+data_jumlah$Waktu <- factor(
+  data_jumlah$Waktu,
+  levels = c("Pre-test", "Post-test")
+)
 
-  geom_col(width = 0.72, color = "white") +
+# menentukan sisi kategori
+data_jumlah <- data_jumlah %>%
+  mutate(
+    Sisi = ifelse(
+      Skor %in% c(1, 2, 3.1),
+      "Kiri",
+      "Kanan"
+    )
+  )
+
+# menentukan posisi setiap kategori secara manual
+data_jumlah <- data_jumlah %>%
+  group_by(Pertanyaan, Waktu, Sisi) %>%
+  arrange(
+    ifelse(Sisi == "Kiri", -Skor, Skor),
+    .by_group = TRUE
+  ) %>%
+  mutate(
+    Jarak = cumsum(Persentase),
+    xmin = ifelse(
+      Sisi == "Kiri",
+      -Jarak,
+      Jarak - Persentase
+    ),
+    xmax = ifelse(
+      Sisi == "Kiri",
+      -Jarak + Persentase,
+      Jarak
+    )
+  ) %>%
+  ungroup()
+
+# membuat grafik
+ggplot(data_jumlah) +
+
+  geom_rect(
+    aes(
+      xmin = xmin,
+      xmax = xmax,
+      ymin = as.numeric(Waktu) - 0.36,
+      ymax = as.numeric(Waktu) + 0.36,
+      fill = Kategori
+    ),
+    color = "white"
+  ) +
 
   geom_vline(xintercept = 0, color = "black") +
 
   facet_grid(Pertanyaan ~ .) +
+
+  scale_y_continuous(
+    breaks = 1:2,
+    labels = c("Pre-test", "Post-test")
+  ) +
 
   scale_x_continuous(
     limits = c(-100, 100),
@@ -320,11 +380,19 @@ ggplot(
 
   scale_fill_manual(
     values = c(
-    "Sangat Tidak Setuju" = "#8E0F4C",  
-    "Tidak Setuju"        = "#D88FBA",  
-    "Netral"              = "#7E7A8C",  
-    "Setuju"              = "#F48FB1",  
-    "Sangat Setuju"       = "#E60073"   
+      "Sangat Tidak Setuju" = "#8E0F4C",
+      "Tidak Setuju"        = "#D88FBA",
+      "Netral"              = "#F2C6DC",
+      "Netral "             = "#F2C6DC",
+      "Setuju"              = "#F48FB1",
+      "Sangat Setuju"       = "#E60073"
+    ),
+    breaks = c(
+      "Sangat Tidak Setuju",
+      "Tidak Setuju",
+      "Netral",
+      "Setuju",
+      "Sangat Setuju"
     )
   ) +
 
