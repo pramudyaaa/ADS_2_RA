@@ -98,12 +98,11 @@ p_z
 
 
 # tahap 10. melakukan pengujian menggunakan fungsi wilcox.test()
-#sebagai pembanding apakah hitungan manualnya bener tadi dari awal
 wilcox_func <- wilcox.test(
   sesudah, sebelum,   #sesudah-sebelum
   paired = TRUE, #data berpasangan
   alternative = "two.sided", #uji dua sisi
-  exact = TRUE    #nilai eksak tanpa pendekatan nilai z tabel
+  exact = TRUE   
 )
 wilcox_func
 
@@ -170,6 +169,7 @@ deskriptif_poster
 VISUALISASI
 
 ```{r}
+library(tidyverse)
 
 # visualisasi 1. boxplot skor sebelum dan sesudah test
 # membuat data untuk boxplot
