@@ -20,8 +20,8 @@ dim(data_sesudah)
 
 #ambil skor pertanyaan 1 sampai 10 setiap responden
 #[baris, kolom] , jadi [, 2:11] --> ambil seluruh baris, kolom 2-11
-sebelum <- rowSums(data_sebelum[, 2:11])
-sesudah <- rowSums(data_sesudah[, 2:11])
+sebelum <- rowMeans(data_sebelum[, 2:11])
+sesudah <- rowMeans(data_sesudah[, 2:11])
 
 #membuat dataframe untuk analisis Wilcoxon
 #sebenernya ini buat tabel (dataframe) baru
@@ -34,9 +34,7 @@ data_wilcox
 
 
 #tahap 2. hitung selisih setiap pasangan
-#menghitung selisih skor sesudah dan sebelum, ambil dari df baru
-data_wilcox$diff <- data_wilcox$sesudah - data_wilcox$sebelum
-data_wilcox
+data_wilcox$diff <- round(data_wilcox$sesudah - data_wilcox$sebelum, 10)
 
 
 #tahap 3. menghilangkan selisih nol dan menghitung nilai absolut
@@ -99,10 +97,10 @@ p_z
 
 # tahap 10. melakukan pengujian menggunakan fungsi wilcox.test()
 wilcox_func <- wilcox.test(
-  sesudah, sebelum,   #sesudah-sebelum
-  paired = TRUE, #data berpasangan
+  data_wilcox$diff,          #selisih sesudah-sebelum yang sudah dibulatkan
+  mu = 0,                    #H0: median selisih = 0
   alternative = "two.sided", #uji dua sisi
-  exact = TRUE   
+  exact = TRUE
 )
 wilcox_func
 
@@ -152,44 +150,20 @@ comparison_table <- data.frame(
 )
 comparison_table
 
-#ini dibalikin ke skala likert jadi dibagi 10 agar mudah dibaca dan diinterpretasikan
-sebelum_likert <- sebelum / 10
-sesudah_likert <- sesudah / 10
-diff_likert    <- data_wilcox$diff / 10
 
 deskriptif_poster <- data.frame(
   Kelompok = c("Sebelum Test", "Setelah Test", "Selisih"),
-  Mean     = round(c(mean(sebelum_likert), mean(sesudah_likert), mean(diff_likert)), 2),
-  Median   = round(c(median(sebelum_likert), median(sesudah_likert), median(diff_likert)), 2),
-  SD       = round(c(sd(sebelum_likert), sd(sesudah_likert), sd(diff_likert)), 2)
+  Mean     = round(c(mean(sebelum), mean(sesudah), mean(data_wilcox$diff )), 2),
+  Median   = round(c(median(sebelum), median(sesudah), median(data_wilcox$diff )), 2),
+  SD       = round(c(sd(sebelum), sd(sesudah), sd(data_wilcox$diff )), 2)
 )
 deskriptif_poster
 ```
 
 VISUALISASI
 
-```{r}
+```{r fig.width=13, fig.height=10}
 library(tidyverse)
-
-# visualisasi 1. boxplot skor sebelum dan sesudah test
-# membuat data untuk boxplot
-data_boxplot <- data.frame(
-  Sebelum = sebelum_likert,
-  Sesudah = sesudah_likert
-)
-
-# membuat boxplot
-boxplot(
-  data_boxplot,
-  main = "Distribusi Skor Penilaian Diri Sebelum dan Sesudah Pelatihan",
-  xlab = "Waktu Pengukuran",
-  ylab = "Skor Penilaian Diri",
-  ylim = c(1, 5),
-  col = c("#D88FBA", "#8E0F4C"),
-  medcol = "white",
-  medlwd = 3,
-  border = "#2E1A28"
-)
 
 # visualisasi 2. arah perubahan skor mahasiswa
 # menghitung selisih skor
@@ -208,37 +182,31 @@ jumlah_perubahan <- table(kategori)
 jumlah_perubahan
 
 # membuat diagram batang
-barplot(
+posisi_batang<- barplot(
   jumlah_perubahan,
   main = "Jumlah Siswa Berdasarkan Perubahan Skor Setelah Pelatihan",
   xlab = "Kategori Perubahan Skor",
   ylab = "Jumlah Siswa",
   col = c("#B71960", "#D88FBA", "#F2C6DC"),
-  border = "#2E1A28"
+  border = "#2E1A28",
+  ylim = c(0, 38),
+  cex.main = 1.3,
+  cex.lab = 1.1,
+  cex.names = 1.1
 )
 
-# visualisasi 3. histogram selisih skor
-# membuat histogram
-hist(
-  diff_likert,
-  main = "Distribusi Selisih Skor Penilaian Diri",
-  xlab = "Selisih Skor (Sesudah - Sebelum)",
-  ylab = "Jumlah Siswa",
-  col = "#D88FBA",
-  border = "white"
+# menampilkan jumlah siswa di atas batang
+text(
+  x = posisi_batang,
+  y = as.vector(jumlah_perubahan) + 1,
+  labels = as.vector(jumlah_perubahan),
+  cex = 1.3,
+  font = 2
 )
 
-# menambahkan garis pada selisih nol
-abline(
-  v = 0,
-  lty = 2,
-  lwd = 2,
-  col = "#8E0F4C"
-)
+#distribusi skala likert sebelum dan sesudah test 
 
-# visualisasi 4. distribusi skala likert sebelum dan sesudah test
-
-# menggabungkan data sebelum dan sesudah test
+# menggabungkan data sebelum dan sesudah test 
 pre <- data_sebelum[, 2:11]
 post <- data_sesudah[, 2:11]
 
@@ -290,7 +258,6 @@ data_jumlah <- bind_rows(
   netral_kiri,
   netral_kanan
 )
-
 
 # mengubah kategori jawaban menjadi label
 data_jumlah$Kategori <- factor(
@@ -349,19 +316,48 @@ data_jumlah <- data_jumlah %>%
   ) %>%
   ungroup()
 
+# menyiapkan label persentase 
+# kategori netral dibagi dua untuk grafik, jadi labelnya digabung kembali
+# dan ditaruh di tengah (x = 0)
+data_label <- data_jumlah %>%
+  filter(Skor != 3.2) %>%
+  mutate(
+    Persen_label = ifelse(Skor == 3.1, Persentase * 2, Persentase),
+    x_pos        = ifelse(Skor == 3.1, 0, (xmin + xmax) / 2),
+    y_pos        = 3 - as.numeric(Waktu),
+    warna_teks   = ifelse(
+      Kategori %in% c("Sangat Tidak Setuju", "Sangat Setuju"),
+      "white", "#2E1A28"
+    ),
+    # segmen sempit pakai huruf lebih kecil agar muat
+    ukuran       = ifelse(Persen_label < 6, 1.8, 2.6),
+    label        = paste0(round(Persen_label), "%")
+  )
+
 # membuat grafik
 ggplot(data_jumlah) +
 
+  # y dibalik supaya Pre-test di atas, Post-test di bawah
   geom_rect(
     aes(
       xmin = xmin,
       xmax = xmax,
-      ymin = as.numeric(Waktu) - 0.36,
-      ymax = as.numeric(Waktu) + 0.36,
+      ymin = (3 - as.numeric(Waktu)) - 0.36,
+      ymax = (3 - as.numeric(Waktu)) + 0.36,
       fill = Kategori
     ),
     color = "white"
   ) +
+
+  # label persentase di dalam batang 
+  geom_text(
+    data = data_label,
+    aes(x = x_pos, y = y_pos, label = label,
+        color = warna_teks, size = ukuran),
+    fontface = "bold"
+  ) +
+  scale_color_identity() +
+  scale_size_identity() +
 
   geom_vline(xintercept = 0, color = "black") +
 
@@ -369,7 +365,7 @@ ggplot(data_jumlah) +
 
   scale_y_continuous(
     breaks = 1:2,
-    labels = c("Pre-test", "Post-test")
+    labels = c("Post-test", "Pre-test")   # y=1 bawah = Post-test, y=2 atas = Pre-test
   ) +
 
   scale_x_continuous(
@@ -397,7 +393,7 @@ ggplot(data_jumlah) +
   ) +
 
   labs(
-    title = "Distribusi Persentase Jawaban Siswa Sebelum dan Sesudah Pelatihan",
+    title = "Perbandingan Distribusi Jawaban Penilaian Diri Siswa terhadap Next.js:\nPre-test vs Post-test",
     x = "Persentase Jawaban (%)",
     y = NULL,
     fill = "Kategori"
@@ -406,14 +402,12 @@ ggplot(data_jumlah) +
   theme_minimal() +
 
   theme(
-    strip.text.y = element_text(
-      angle = 0, face = "bold", size = 10
-    ),
+    strip.text.y = element_text(angle = 0, face = "bold", size = 10),
     axis.text.y = element_text(size = 9),
     panel.grid.major.y = element_blank(),
     panel.grid.minor = element_blank(),
     panel.spacing = unit(0.25, "lines"),
-    legend.position = "top"
+    legend.position = "top",
+    plot.title = element_text(face = "bold", hjust = 0.5)
   )
-
 ```
