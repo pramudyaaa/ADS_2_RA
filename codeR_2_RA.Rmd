@@ -37,6 +37,28 @@ data_wilcox
 data_wilcox$diff <- round(data_wilcox$sesudah - data_wilcox$sebelum, 10)
 
 
+#mengambil 5 responden dengan peningkatan skor tertinggi
+top5_selisih <- data_wilcox[data_wilcox$diff > 0, ]
+
+#mengurutkan selisih dari terbesar ke terkecil
+top5_selisih <- top5_selisih[
+  order(top5_selisih$diff, decreasing = TRUE),
+]
+
+#mengambil 5 data teratas
+top5_selisih <- head(top5_selisih, 5)
+
+#membuat tabel untuk poster
+tabel_top5 <- data.frame(
+  Peringkat = 1:5,
+  ID = top5_selisih$ID,
+  Sebelum = round(top5_selisih$sebelum, 2),
+  Sesudah = round(top5_selisih$sesudah, 2),
+  Peningkatan = round(top5_selisih$diff, 2)
+)
+tabel_top5
+
+
 #tahap 3. menghilangkan selisih nol dan menghitung nilai absolut
 #jika ada diff = 0, pasangan dihilangkan
 valid <- data_wilcox[data_wilcox$diff != 0, ]   
